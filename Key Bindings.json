@@ -2,5 +2,8 @@
 	{ "keys": ["Ctrl+G"], "command": "list_git_commands" },
 	{ "keys": [""], "command": "commit" },
 	{ "keys": [""], "command": "pull" },
-	{ "keys": [""], "command": "revert" }
+	{ "keys": [""], "command": "revert" },
+	{ "keys": [""], "command": "ignore_add" },
+	{ "keys": [""], "command": "ignore_remove" },
+	{ "keys": [""], "command": "git_status" }
 ]

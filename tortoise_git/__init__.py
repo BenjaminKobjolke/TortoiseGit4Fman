@@ -13,24 +13,6 @@ from fman.url import as_human_readable, as_url, splitscheme, basename, dirname
 from fman.fs import FileSystem, Column, cached
 
 
-class GitInfo(DirectoryPaneListener):
-    def on_path_changed(self):
-        try:
-            path_url = self.pane.get_path()
-            scheme, _ = splitscheme(path_url)
-            if scheme != 'file://':
-                return
-            cmd = 'git rev-parse --abbrev-ref HEAD'
-            path = as_human_readable(path_url)
-            result = subprocess.run(cmd, stdout=subprocess.PIPE, cwd=path, shell=True)
-            branch = result.stdout.decode(locale.getpreferredencoding())[:-1]
-            if branch != '':
-                show_status_message('Git branch ' + branch)
-            else:
-                show_status_message('')
-        except (NotADirectoryError, FileNotFoundError):
-            pass
-
 class Commit(DirectoryPaneCommand):
 	def __call__(self):
             cmd = "/command:commit"

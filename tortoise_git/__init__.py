@@ -2,7 +2,9 @@
 # Load the libraries that are used in these commands.
 #
 import os
+import shutil
 import subprocess
+import winreg
 import locale
 import urllib.parse
 from pathlib import Path
@@ -13,41 +15,54 @@ from fman.url import as_human_readable, as_url, splitscheme, basename, dirname
 from fman.fs import FileSystem, Column, cached
 
 
-class Commit(DirectoryPaneCommand):
-	def __call__(self):
-            cmd = "/command:commit"
-            pane_path = self.pane.get_path()
-            path = as_human_readable(pane_path)
-            arg_path = '/path:"{}"'.format(path)
-            arg_close_on_end = '/closeonend={}'.format(2)
-            exec_command = ["TortoiseGitProc.exe", cmd, arg_path, arg_close_on_end]
+TORTOISE_GIT_PROC = 'TortoiseGitProc.exe'
+TORTOISE_GIT_REG_KEY = r'SOFTWARE\TortoiseGit'
 
-            show_status_message(' '.join(exec_command))
-            subprocess.run(' '.join(exec_command))
+
+def _find_tortoise_git_proc():
+    """PATH first, then the ProcPath TortoiseGit's installer writes to the
+    registry: the installer does not always put its bin folder on PATH."""
+    found = shutil.which(TORTOISE_GIT_PROC)
+    if found:
+        return found
+    for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+        try:
+            with winreg.OpenKey(hive, TORTOISE_GIT_REG_KEY) as key:
+                proc_path = winreg.QueryValueEx(key, 'ProcPath')[0]
+        except OSError:
+            continue
+        if os.path.isfile(proc_path):
+            return proc_path
+    return None
+
+
+def _run_tortoise(command, path, close_on_end=2):
+    exe = _find_tortoise_git_proc()
+    if exe is None:
+        show_alert('{} not found. Install TortoiseGit or add its bin folder '
+                   'to PATH.'.format(TORTOISE_GIT_PROC))
+        return
+    # Joined string, not a list: TortoiseGit needs /path:"..." verbatim.
+    exec_command = '"{}" /command:{} /path:"{}" /closeonend={}'.format(
+        exe, command, path, close_on_end)
+    show_status_message(exec_command)
+    subprocess.run(exec_command)
+
+
+class Commit(DirectoryPaneCommand):
+    def __call__(self):
+        _run_tortoise('commit', as_human_readable(self.pane.get_path()))
+
 
 class Revert(DirectoryPaneCommand):
-	def __call__(self):
-            cmd = "/command:revert"
-            pane_path = self.pane.get_path()
-            path = as_human_readable(pane_path)
-            arg_path = '/path:"{}"'.format(path)
-            arg_close_on_end = '/closeonend={}'.format(2)
-            exec_command = ["TortoiseGitProc.exe", cmd, arg_path, arg_close_on_end]
+    def __call__(self):
+        _run_tortoise('revert', as_human_readable(self.pane.get_path()))
 
-            show_status_message(' '.join(exec_command))
-            subprocess.run(' '.join(exec_command))
 
 class Pull(DirectoryPaneCommand):
-	def __call__(self):
-            cmd = "/command:pull"
-            pane_path = self.pane.get_path()
-            path = as_human_readable(pane_path)
-            arg_path = '/path:"{}"'.format(path)
-            arg_close_on_end = '/closeonend={}'.format(2)
-            exec_command = ["TortoiseGitProc.exe", cmd, arg_path, arg_close_on_end]
+    def __call__(self):
+        _run_tortoise('pull', as_human_readable(self.pane.get_path()))
 
-            show_status_message(' '.join(exec_command))
-            subprocess.run(' '.join(exec_command))
 
 class ListGitCommands(DirectoryPaneCommand):
     _git_commands = [
@@ -70,17 +85,9 @@ class ListGitCommands(DirectoryPaneCommand):
     _git_keys = ['a', 'k', 'n', 'c', 'd', 'i', 'l', 'f', 'p', 's', 'r', 't', 'g', 'm', 'u']
 
     def _execute(self, command, path=None, close_on_end=2):
-        arg_command = '/command:' + command
         if path is None:
-            pane_path = self.pane.get_path()
-            path = as_human_readable(pane_path)
-        arg_path = '/path:"{}"'.format(path)
-        arg_close_on_end = '/closeonend={}'.format(close_on_end)
-        exec_command = ["TortoiseGitProc.exe", arg_command, arg_path,
-                        arg_close_on_end]
-
-        show_status_message(' '.join(exec_command))
-        subprocess.run(' '.join(exec_command))
+            path = as_human_readable(self.pane.get_path())
+        _run_tortoise(command, path, close_on_end)
 
     def __call__(self):
         result = show_quicksearch(self._get_items)

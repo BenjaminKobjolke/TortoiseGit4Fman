@@ -17,6 +17,16 @@ from fman.fs import FileSystem, Column, cached
 
 TORTOISE_GIT_PROC = 'TortoiseGitProc.exe'
 TORTOISE_GIT_REG_KEY = r'SOFTWARE\TortoiseGit'
+GIT_FOR_WINDOWS_REG_KEY = r'SOFTWARE\GitForWindows'
+
+
+def _read_registry(key_path, value_name):
+    for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
+        try:
+            with winreg.OpenKey(hive, key_path) as key:
+                yield winreg.QueryValueEx(key, value_name)[0]
+        except OSError:
+            continue
 
 
 def _find_tortoise_git_proc():
@@ -25,15 +35,41 @@ def _find_tortoise_git_proc():
     found = shutil.which(TORTOISE_GIT_PROC)
     if found:
         return found
-    for hive in (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER):
-        try:
-            with winreg.OpenKey(hive, TORTOISE_GIT_REG_KEY) as key:
-                proc_path = winreg.QueryValueEx(key, 'ProcPath')[0]
-        except OSError:
-            continue
+    for proc_path in _read_registry(TORTOISE_GIT_REG_KEY, 'ProcPath'):
         if os.path.isfile(proc_path):
             return proc_path
     return None
+
+
+def _find_git():
+    found = shutil.which('git')
+    if found:
+        return found
+    candidates = (
+        (GIT_FOR_WINDOWS_REG_KEY, 'InstallPath', 'cmd', 'git.exe'),
+        (TORTOISE_GIT_REG_KEY, 'MSysGit', 'git.exe'),
+    )
+    for key_path, value_name, *parts in candidates:
+        for value in _read_registry(key_path, value_name):
+            if value:
+                candidate = os.path.join(value, *parts)
+                if os.path.isfile(candidate):
+                    return candidate
+    return None
+
+
+def _run_git(git_root, *args):
+    return subprocess.run(
+        [_find_git() or 'git', *args], cwd=str(git_root),
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE
+    )
+
+
+def _require_git():
+    if _find_git() is None:
+        show_alert('git.exe not found. Install Git for Windows or add it to PATH.')
+        return False
+    return True
 
 
 def _run_tortoise(command, path, close_on_end=2):
@@ -166,10 +202,7 @@ def write_gitignore(git_root, lines):
 def is_tracked_in_git(git_root, target_path):
     try:
         entry = get_git_entry(git_root, target_path)
-        result = subprocess.run(
-            ['git', 'ls-files', '--', entry], cwd=str(git_root),
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE
-        )
+        result = _run_git(git_root, 'ls-files', '--', entry)
         return bool(result.stdout.decode(locale.getpreferredencoding(), errors='replace').strip())
     except (ValueError, subprocess.SubprocessError):
         return False
@@ -183,7 +216,7 @@ def remove_from_git(git_root, target_path):
         if Path(target_path).is_dir():
             cmd.append('-r')
         cmd.extend(['--', entry])
-        result = subprocess.run(cmd, cwd=str(git_root), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        result = _run_git(git_root, *cmd[1:])
         return result.returncode == 0
     except (ValueError, subprocess.SubprocessError):
         return False
@@ -225,10 +258,7 @@ def find_matching_gitignore_entries(lines, git_root, target_path):
 def stage_in_git(git_root, target_path):
     try:
         entry = get_git_entry(git_root, target_path)
-        result = subprocess.run(
-            ['git', 'add', '--', entry], cwd=str(git_root),
-            stdout=subprocess.PIPE, stderr=subprocess.PIPE
-        )
+        result = _run_git(git_root, 'add', '--', entry)
         return result.returncode == 0
     except (ValueError, subprocess.SubprocessError):
         return False
@@ -259,6 +289,9 @@ class IgnoreAdd(DirectoryPaneCommand):
         targets = _get_target_paths(self.pane)
         if not targets:
             show_status_message('Ignore Add: no file selected')
+            return
+
+        if not _require_git():
             return
 
         choice = _choose([
@@ -303,6 +336,8 @@ class IgnoreRemove(DirectoryPaneCommand):
         if choice is None:
             return
         restage = choice == 'yes'
+        if restage and not _require_git():
+            return
 
         removed, not_found, errors = [], [], []
         for target in targets:
@@ -346,10 +381,7 @@ def get_git_status_entries(git_root):
     Uses -z (NUL-terminated, unquoted paths) so filenames with spaces/unicode
     don't need C-style quote parsing.
     """
-    result = subprocess.run(
-        ['git', 'status', '--short', '-z'], cwd=str(git_root),
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE
-    )
+    result = _run_git(git_root, 'status', '--short', '-z')
     raw = result.stdout.decode(locale.getpreferredencoding(), errors='replace')
     tokens = raw.split('\0')
 
@@ -395,6 +427,9 @@ class GitStatus(DirectoryPaneCommand):
         git_root = find_git_root(pane_path)
         if git_root is None:
             show_alert('Not inside a Git repository.')
+            return
+
+        if not _require_git():
             return
 
         entries = get_git_status_entries(git_root)

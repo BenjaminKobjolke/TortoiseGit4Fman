@@ -51,3 +51,5 @@ Runs `git status --short` and shows the changed files directly in the current
 pane (as a virtual `gitstatus://` listing) instead of opening TortoiseGit.
 Columns: Name, Status code, Path. Opening an entry navigates to / opens the
 real file. An empty repo shows a single "Working tree clean" row.
+
+Status, Ignore Add, and Ignore Remove with re-stage need Git for Windows, found through PATH or the registry.

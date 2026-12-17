@@ -1,0 +1,22 @@
+[project]
+name = "tortoise-git-fman"
+version = "0.1.0"
+requires-python = ">=3.14,<3.15"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest==9.2.0", "pytest-timeout==2.4.0"]
+
+[tool.uv]
+package = false
+python-downloads = "never"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-config --strict-markers"
+required_plugins = ["pytest-timeout==2.4.0"]
+timeout = 120
+timeout_method = "thread"
+timeout_func_only = false
+timeout_disable_debugger_detection = true

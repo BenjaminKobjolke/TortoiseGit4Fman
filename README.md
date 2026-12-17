@@ -1,55 +1,20 @@
-## TortoiseGit 4 fman
+# TortoiseGit4Fman
 
-Plugin for [fman.io](https://fman.io) which interacts with Tortoise Git. It 
-allows the usage of some very simple commands very quickly on the current
-directory.
+An fman plugin that exposes Git status and ignore workflows through TortoiseGit for Windows.
 
-### Usage
+## Development checks
 
-The default hot key set is ```<Ctrl+G>```. You can change it by assigning the 
-command ```list_git_commands``` to a key of your choice. Aftwerwards just click
-in one of the character depending on the command.
+Use Python 3.14 and [uv](https://docs.astral.sh/uv/). The development environment is isolated from fman's interpreter:
 
-#### Command
+```powershell
+uv sync --locked --dev --python 3.14
+cmd /c tools\run_tests.bat
+cmd /c tools\run_integration_tests.bat
+cmd /c tools\analyze_changed_and_new_files.bat
+```
 
-`List Git Commands` - This will show some commands that will open Tortoise Git
-window in the current path in the selected pane.
+The test runners use the committed lockfile offline and without syncing; prepare the environment first. Unit tests exclude `tests/integration`; integration tests use real Git in disposable temporary repositories. Each test has a 120-second default timeout. A test failure returns nonzero; an empty suite is also an error. Update dependencies intentionally, then regenerate and review `uv.lock`.
 
-So far the git commands available are:
-- **A**dd
-- Chec**k**out
-- Clo**n**e
-- **C**ommit
-- **D**iff
-- **I**nit
-- **L**og Folder
-- Log **F**ile
-- **P**ull
-- Pu**s**h
-- **R**esolve Confilts
-- I**g**nore Add
-- Ignore Re**m**ove
-- Stat**u**s
+The analyzer requires the shared Windows cli-code-analyzer checkout. On first setup, copy `tools\analyze_code_config.example.bat` to the ignored `tools\analyze_code_config.bat` and set `CLI_ANALYZER_PATH` to that checkout. Its changed-files analysis writes reports to `code_analysis_results/`; warnings and errors return nonzero.
 
-If you want more commands, just create a issue or do a pull request.
-
-#### Ignore Add / Ignore Remove
-
-Add or remove the selected file(s)/folder(s) (or file under cursor, if none
-selected) to/from `.gitignore`. No TortoiseGit dialog involved — runs
-directly against the repo.
-
-- **Ignore Add** — asks whether to ignore by local path (relative to repo
-  root) or by filename only (matches anywhere in the repo). If the target is
-  currently tracked by git, it is untracked (`git rm --cached`) first.
-- **Ignore Remove** — removes the matching `.gitignore` line(s) and optionally
-  re-stages the path for tracking afterwards.
-
-#### Status
-
-Runs `git status --short` and shows the changed files directly in the current
-pane (as a virtual `gitstatus://` listing) instead of opening TortoiseGit.
-Columns: Name, Status code, Path. Opening an entry navigates to / opens the
-real file. An empty repo shows a single "Working tree clean" row.
-
-Status, Ignore Add, and Ignore Remove with re-stage need Git for Windows, found through PATH or the registry.
+Mocked tests do not prove fman host loading. For a real-host smoke check, in fman reload plugins, confirm Ctrl+G command discovery, and run Status in a disposable Git repository. Confirm displayed paths and navigation.

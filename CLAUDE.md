@@ -35,3 +35,13 @@ they are intentionally referenced, not imported.
 - This is a Windows Python plugin loaded and managed by fman; fman owns startup, dependencies, and UI integration.
 - Runtime source is in `tortoise_git/`; graphify scans that directory only.
 - Keep commands and interface elements within fman's supported plugin APIs.
+
+## Code Analysis
+
+After implementing a feature, finishing a plan, or fixing a bug, run the changed-files analyzer and fix reported issues:
+
+```powershell
+cmd /c '.\tools\analyze_changed_and_new_files.bat'
+```
+
+The analyzer writes per-rule reports to `code_analysis_results/`. Warnings and errors make the command exit non-zero.

@@ -1,3 +1,9 @@
 {
-  "project_id": 12431
+  "project_id": 12431,
+  "files": {
+    "TICKETS_WATCHER_COMMANDS.md": 3
+  },
+  "command_check_scripts": [
+    "graphify_update.bat"
+  ]
 }

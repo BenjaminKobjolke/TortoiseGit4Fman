@@ -45,8 +45,21 @@
   },
   "ruff_analyze": {
     "enabled": true,
-    "select": ["E", "F", "W"],
-    "ignore": ["W191", "E501"],
-    "exclude_patterns": ["venv/**", "__pycache__/**", ".git/**", "tickets/**", "code_analysis_results/**"]
+    "select": [
+      "E",
+      "F",
+      "W"
+    ],
+    "ignore": [
+      "W191",
+      "E501"
+    ],
+    "exclude_patterns": [
+      "venv/**",
+      "__pycache__/**",
+      ".git/**",
+      "tickets/**",
+      "code_analysis_results/**"
+    ]
   }
 }
